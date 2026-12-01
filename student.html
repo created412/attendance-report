@@ -50,6 +50,17 @@
   .btn:disabled{opacity:.45;cursor:default}
   .grow{flex:1}
 
+  /* 증빙 사진 다시 찍기 안내 */
+  .rt-ov{position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:950;display:flex;align-items:center;justify-content:center;padding:16px}
+  .rt{background:#fff;border-radius:16px;max-width:420px;width:100%;max-height:92vh;overflow:auto;padding:20px 18px 16px;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+  .rt h3{margin:0 0 6px;font-size:20px;color:#b91c1c}
+  .rt .why{margin:0 0 12px;font-size:15px;color:var(--ink);line-height:1.5}
+  .rt .ph{display:flex;gap:12px;align-items:center;background:#fef2f2;border:1px solid #fecaca;border-radius:12px;padding:10px;margin-bottom:12px}
+  .rt .ph img{width:72px;height:96px;object-fit:cover;border-radius:6px;border:1px solid #e2e8f0;filter:grayscale(.2)}
+  .rt .ph span{font-size:14px;color:#991b1b;font-weight:700}
+  .rt ul{margin:0 0 14px;padding-left:20px;font-size:15px;line-height:1.6;color:var(--ink)}
+  .rt .acts{display:flex;gap:8px}
+  .rt .acts .btn{flex:1;display:flex;align-items:center;justify-content:center}
   /* 입력 시트 */
   .ms-ov{position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:900;display:flex;align-items:flex-end;justify-content:center}
   .ms{background:#fff;width:min(560px,100%);border-radius:18px 18px 0 0;padding:18px 18px calc(16px + env(safe-area-inset-bottom));animation:up .2s ease-out;max-height:92vh;overflow:auto}
@@ -394,13 +405,30 @@ var CFG = APP_CFG;
     var list = Array.prototype.slice.call(this.files, 0, 3 - files.length); this.value = '';
     list.forEach(function (file) { compress(file, function (url) {
       // 종이가 울거나 구겨졌거나 비뚤게 찍힌 사진은 받지 않고 다시 찍게 함
+      toast('사진 확인 중…');
       var chk = window.DOCFIX && DOCFIX.check ? DOCFIX.check(url).catch(function () { return { ok: true }; }) : Promise.resolve({ ok: true });
       chk.then(function (r) {
-        if (!r.ok) { alert(BAD_PHOTO_MSG); return; }
+        if (!r.ok) { showRetake(url); return; }
         if (files.length < 3) { files.push({ name: file.name, dataUrl: url }); drawThumbs(); }
       });
     }); });
   };
+  function showRetake(url) {
+    var old = $('.rt-ov'); if (old) old.remove();
+    var ov = document.createElement('div'); ov.className = 'rt-ov';
+    ov.innerHTML = '<div class="rt" role="alertdialog" aria-labelledby="rtT"><h3 id="rtT">⚠ 증빙 사진을 다시 찍어 주세요</h3>' +
+      '<p class="why">종이가 <b>휘었거나 울었거나 구겨졌거나 비뚤게</b> 찍혀서 인쇄하면 알아보기 어려워요.</p>' +
+      '<div class="ph"><img src="' + url + '" alt="올라가지 않은 사진"><span>이 사진은 올라가지 않았어요.<br>아래처럼 다시 찍어서 올려 주세요.</span></div>' +
+      '<ul><li>서류를 책상 위에 <b>평평하게</b> 펴 주세요 (접힌 자국은 손으로 눌러 펴기)</li>' +
+      '<li>휴대폰을 서류 <b>바로 위에서 수평으로</b> 들고 정면에서 찍어 주세요</li>' +
+      '<li>서류 <b>전체</b>가 화면에 들어오게, 손가락·그림자가 가리지 않게 찍어 주세요</li></ul>' +
+      '<div class="acts"><button type="button" class="btn" data-x>닫기</button><button type="button" class="btn pri" data-again>다시 찍기</button></div></div>';
+    ov.addEventListener('click', function (e) {
+      if (e.target.closest('[data-again]')) { $('#file').click(); ov.remove(); return; }
+      if (e.target === ov || e.target.closest('[data-x]')) ov.remove();
+    });
+    document.body.appendChild(ov);
+  }
   var BAD_PHOTO_MSG = '증빙 사진을 다시 찍어 주세요.\n\n종이가 울거나 구겨졌거나 비뚤게 찍혀서 인쇄하면 알아보기 어려워요. 이 사진은 올라가지 않았어요.\n\n· 서류를 책상 위에 평평하게 펴 주세요 (접힌 자국은 손으로 눌러 펴기)\n· 휴대폰을 서류 바로 위에서 수평으로 들고 정면에서 찍어 주세요\n· 서류 전체가 화면에 들어오게, 손가락·그림자가 가리지 않게 찍어 주세요';
   function compress(file, cb) {
     var img = new Image(), u = URL.createObjectURL(file);
