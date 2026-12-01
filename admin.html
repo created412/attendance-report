@@ -10,6 +10,7 @@
 <script src="config.js?v=202610201040"></script>
 <script src="assets/sheet.js?v=202610201040"></script>
 <script src="assets/forms.js?v=202610201040"></script>
+<script src="assets/enhance.js?v=20261201"></script>
 <script type="module" src="assets/api.js?v=202610201040"></script>
 <style>
   :root{--pri:#1d4ed8;--pri-d:#1e3a8a;--ink:#0f172a;--sub:#475569;--line:#e2e8f0;--bg:#f1f5f9;--ok:#047857;--warn:#b45309;--bad:#b91c1c}
@@ -135,8 +136,12 @@ var CFG = APP_CFG;
   function call(fn) {
     var args = Array.prototype.slice.call(arguments, 1);
     return apiReady.then(function (api) { return api[fn].apply(api, args); })
+      .then(function (res) { return (fn === 'getAttachments' && fixOn() && window.DOCFIX) ? DOCFIX.enhanceList(res) : res; })
       .catch(function (e) { throw (e && e.message) || String(e); });
   }
+  // 증빙 자동보정(기본 켜짐): 보기·인쇄할 때만 보정본을 씀. 원본 데이터는 바꾸지 않음
+  function fixOn() { var fx = $('#fixAtt'); return fx ? fx.checked : localStorage.getItem('fixAtt') !== '0'; }
+  document.addEventListener('change', function (e) { if (e.target && e.target.id === 'fixAtt') localStorage.setItem('fixAtt', e.target.checked ? '1' : '0'); });
   function loading(on, msg) { var l = $('.loading'); if (on && !l) { l = document.createElement('div'); l.className = 'loading'; document.body.appendChild(l); } if (l) { if (on) l.textContent = msg || '불러오는 중…'; else l.remove(); } }
   var tt; function toast(m) { var t = $('.toast'); if (!t) { t = document.createElement('div'); t.className = 'toast'; document.body.appendChild(t); } t.textContent = m; clearTimeout(tt); tt = setTimeout(function () { t.remove(); }, 2800); }
 
@@ -180,7 +185,8 @@ var CFG = APP_CFG;
       '<label>기준 <select id="basis"><option value="period">출결 기간 (그 달에 걸친 건)</option><option value="submit">제출일</option><option value="all">전체 보기</option></select></label>' +
       '<label>학급 <select id="klass"><option value="">전체</option></select></label><button class="btn" id="reload">새로고침</button><span class="sep"></span>' +
       '<button class="btn pri" id="pSel">선택 인쇄</button><button class="btn" id="pAll">이 달 전체 인쇄</button>' +
-      '<label><input type="checkbox" id="withAtt" checked> 증빙사진 함께</label><span class="sep"></span>' +
+      '<label><input type="checkbox" id="withAtt" checked> 증빙사진 함께</label>' +
+      '<label title="휴대폰으로 찍은 증빙서류를 스캔본처럼 밝고 선명하게 보정해서 보여주고 인쇄합니다. 학생이 올린 원본은 그대로 보관됩니다."><input type="checkbox" id="fixAtt"' + (localStorage.getItem('fixAtt') === '0' ? '' : ' checked') + '> 증빙 자동보정</label><span class="sep"></span>' +
       '<button class="btn" id="bulk">선택 확인서 일괄 작성</button><button class="btn" id="pSum">집계표 인쇄</button>' +
       '<span class="sep"></span><span class="sigbox" id="sigbox"></span></div>' +
       '<div class="stats" id="stats"></div><div class="tbl-wrap" id="list"></div>';
