@@ -10,6 +10,7 @@
 <script src="config.js?v=202610201040"></script>
 <script src="assets/sheet.js?v=202610201040"></script>
 <script src="assets/forms.js?v=202610201040"></script>
+<script src="assets/enhance.js?v=20261201b"></script>
 <script type="module" src="assets/api.js?v=202610201040"></script>
 <style>
   :root{--pri:#1d4ed8;--pri-d:#1e3a8a;--ink:#0f172a;--sub:#475569;--line:#e2e8f0;--bg:#eef2f7;--ok:#047857;--warn:#b45309}
@@ -101,6 +102,7 @@
   <div class="card attach">
     <h2>증빙서류 사진 첨부 <span style="font-weight:400;color:#64748b">(선택, 최대 3장)</span></h2>
     <p>진단서·소견서·처방전 등을 사진으로 찍어 올리세요. 원본 서류가 있으면 담임선생님께도 제출해 주세요.</p>
+    <p style="color:#b45309">※ 서류를 평평하게 펴고 정면에서 찍어 주세요. 종이가 울거나 구겨졌거나 비뚤게 찍힌 사진은 올라가지 않아요.</p>
     <div class="thumbs" id="thumbs"></div>
     <input type="file" id="file" accept="image/*" multiple hidden>
   </div>
@@ -390,8 +392,16 @@ var CFG = APP_CFG;
   $('#thumbs').addEventListener('click', function (e) { var b = e.target.closest('[data-rm]'); if (b) { files.splice(+b.dataset.rm, 1); drawThumbs(); } });
   $('#file').onchange = function () {
     var list = Array.prototype.slice.call(this.files, 0, 3 - files.length); this.value = '';
-    list.forEach(function (file) { compress(file, function (url) { if (files.length < 3) { files.push({ name: file.name, dataUrl: url }); drawThumbs(); } }); });
+    list.forEach(function (file) { compress(file, function (url) {
+      // 종이가 울거나 구겨졌거나 비뚤게 찍힌 사진은 받지 않고 다시 찍게 함
+      var chk = window.DOCFIX && DOCFIX.check ? DOCFIX.check(url).catch(function () { return { ok: true }; }) : Promise.resolve({ ok: true });
+      chk.then(function (r) {
+        if (!r.ok) { alert(BAD_PHOTO_MSG); return; }
+        if (files.length < 3) { files.push({ name: file.name, dataUrl: url }); drawThumbs(); }
+      });
+    }); });
   };
+  var BAD_PHOTO_MSG = '증빙 사진을 다시 찍어 주세요.\n\n종이가 울거나 구겨졌거나 비뚤게 찍혀서 인쇄하면 알아보기 어려워요. 이 사진은 올라가지 않았어요.\n\n· 서류를 책상 위에 평평하게 펴 주세요 (접힌 자국은 손으로 눌러 펴기)\n· 휴대폰을 서류 바로 위에서 수평으로 들고 정면에서 찍어 주세요\n· 서류 전체가 화면에 들어오게, 손가락·그림자가 가리지 않게 찍어 주세요';
   function compress(file, cb) {
     var img = new Image(), u = URL.createObjectURL(file);
     img.onload = function () {
