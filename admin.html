@@ -92,7 +92,6 @@
   /* 인쇄 */
   #print{display:none}
   .att-page,.sum-page{width:210mm;height:297mm;padding:14mm 12mm;background:#fff;color:#000;display:flex;flex-direction:column;overflow:hidden}
-  .att-page .cap{font-size:10pt;margin-bottom:4mm;font-family:'Noto Sans KR','Malgun Gothic',sans-serif}
   .att-page .imgw{flex:1;display:flex;align-items:center;justify-content:center;min-height:0}
   .att-page img{max-width:100%;max-height:100%;object-fit:contain}
   .sum-page{font-family:'Noto Sans KR','Malgun Gothic',sans-serif;height:auto;min-height:297mm}
@@ -133,10 +132,37 @@ var CFG = APP_CFG;
   function setSub() { $('#sub').textContent = CFG.teacher ? '담임 ' + CFG.teacher : '담임 이름을 입력해 주세요'; }
   setSub();
 
+  // 교사가 지정한 첨부 방향은 보기·인쇄에만 적용하고 학생 원본은 보존한다.
+  function orientAttachments(list) {
+    var degrees = {};
+    allItems.forEach(function (r) {
+      (r.files || []).forEach(function (id, i) { if (r.attachmentRotation) degrees[id] = r.attachmentRotation[i]; });
+    });
+    return Promise.all(list.map(function (a) {
+      var d = degrees[a.id];
+      if (!a.dataUrl || [90, 180, 270].indexOf(d) < 0) return a;
+      return new Promise(function (resolve, reject) {
+        var im = new Image();
+        im.onerror = function () { reject(new Error('증빙사진을 불러오지 못했습니다.')); };
+        im.onload = function () {
+          try {
+            var c = document.createElement('canvas'), swap = d !== 180;
+            c.width = swap ? im.naturalHeight : im.naturalWidth;
+            c.height = swap ? im.naturalWidth : im.naturalHeight;
+            var g = c.getContext('2d'); g.translate(c.width / 2, c.height / 2); g.rotate(d * Math.PI / 180);
+            g.drawImage(im, -im.naturalWidth / 2, -im.naturalHeight / 2);
+            resolve(Object.assign({}, a, {dataUrl: c.toDataURL('image/png')}));
+          } catch (e) { reject(e); }
+        };
+        im.src = a.dataUrl;
+      });
+    }));
+  }
   function call(fn) {
     var args = Array.prototype.slice.call(arguments, 1);
     return apiReady.then(function (api) { return api[fn].apply(api, args); })
       .then(function (res) { return (fn === 'getAttachments' && fixOn() && window.DOCFIX) ? DOCFIX.enhanceList(res) : res; })
+      .then(function (res) { return fn === 'getAttachments' ? orientAttachments(res) : res; })
       .catch(function (e) { throw (e && e.message) || String(e); });
   }
   // 증빙 자동보정(기본 켜짐): 보기·인쇄할 때만 보정본을 씀. 원본 데이터는 바꾸지 않음
@@ -548,7 +574,7 @@ var CFG = APP_CFG;
       list.forEach(function (r) {
         h += AB.render(r, { cfg: CFG, teacherSig: r.state === '확인완료' ? tsig : '' }) + opPage(r);
         if (withAtt) r.files.forEach(function (f, i) {
-          if (map[f]) h += '<div class="att-page"><div class="cap">[증빙서류] ' + esc(r.num + '번 ' + r.name + ' · ' + r.start + ' ~ ' + r.end + ' · ' + (i + 1) + '/' + r.files.length) + '</div><div class="imgw"><img src="' + map[f] + '"></div></div>';
+          if (map[f]) h += '<div class="att-page"><div class="imgw"><img src="' + map[f] + '"></div></div>';
         });
       });
       doPrint(h);
